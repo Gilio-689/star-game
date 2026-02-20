@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Звездная Удача</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            overflow: hidden;
+        }
+
+        /* Звездный фон */
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle var(--duration) infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0; transform: scale(0.5); }
+            50% { opacity: 1; transform: scale(1); }
+        }
+
+        /* Основной контейнер */
+        .game-container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 400px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 30px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            margin: 20px;
+        }
+
+        /* Заголовок */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+        }
+
+        .balance {
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(45deg, #ffd700, #ffa500);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+
+        .game-info {
+            font-size: 14px;
+            color: #a0a0a0;
+        }
+
+        /* Сетка игры */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin: 20px 0;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background: linear-gradient(145deg, #2a2a4a, #1a1a3a);
+            border: 2px solid #ffd700;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cell::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,215,0,0.3), transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .cell:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.5);
+        }
+
+        .cell:hover::before {
+            opacity: 1;
+        }
+
+        .cell.revealed {
+            cursor: default;
+        }
+
+        .cell.revealed:hover {
+            transform: none;
+            box-shadow: none;
+        }
+
+        .cell.prize {
+            background: linear-gradient(145deg, #ffd700, #ffa500);
+            animation: prizeGlow 1s ease-in-out infinite alternate;
+        }
+
+        @keyframes prizeGlow {
+            from { box-shadow: 0 0 20px gold; }
+            to { box-shadow: 0 0 40px gold; }
+        }
+
+        .cell.trap {
+            background: linear-gradient(145deg, #8b0000, #5a0000);
+            animation: trapShake 0.5s ease-in-out;
+        }
+
+        @keyframes trapShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* Кнопки */
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 15px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .new-game {
+            background: linear-gradient(45deg, #ffd700, #ffa500);
+            color: #1a1a3a;
+        }
+
+        .new-game:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .close {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .close:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Сообщения */
+        .message {
+            text-align: center;
+            padding: 15px;
+            border-radius: 15px;
+            font-size: 16px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .message.show {
+            opacity: 1;
+        }
+
+        .message.success {
+            background: rgba(0, 255, 0, 0.2);
+            color: #90ff90;
+        }
+
+        .message.error {
+            background: rgba(255, 0, 0, 0.2);
+            color: #ff9090;
+        }
+
+        /* Загрузка */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 18px;
+            color: #ffd700;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin-left: 10px;
+            border: 3px solid #ffd700;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Адаптивность */
+        @media (max-width: 480px) {
+            .game-container {
+                padding: 15px;
+                border-radius: 20px;
+                margin: 10px;
+            }
+            
+            .cell {
+                font-size: 2em;
+            }
+            
+            .btn {
+                padding: 12px;
+                font-size: 14px;
+            }
+            
+            .balance {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="stars" id="stars"></div>
+    
+    <div class="game-container">
+        <div class="header">
+            <div class="balance">
+                <span class="star-icon">⭐️</span>
+                <span id="balanceValue">0</span>
+            </div>
+            <div class="game-info" id="gameInfo">
+                Загрузка...
+            </div>
+        </div>
+        
+        <div class="grid" id="grid">
+            <div class="loading">Загрузка игры...</div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn new-game" id="newGameBtn">🔄 Новая игра</button>
+            <button class="btn close" id="closeBtn">✖️ Закрыть</button>
+        </div>
+        
+        <div class="message" id="message"></div>
+    </div>
+
+    <script>
+        // Инициализация Telegram Web App
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.enableClosingConfirmation();
+
+        // Элементы DOM
+        const balanceElement = document.getElementById('balanceValue');
+        const gridElement = document.getElementById('grid');
+        const gameInfoElement = document.getElementById('gameInfo');
+        const messageElement = document.getElementById('message');
+        const newGameBtn = document.getElementById('newGameBtn');
+        const closeBtn = document.getElementById('closeBtn');
+
+        // Состояние игры
+        let gameState = {
+            grid: [],
+            revealed: [],
+            gameOver: false
+        };
+
+        let currentBalance = 0;
+
+        // Создание звездного фона
+        function createStars() {
+            const starsContainer = document.getElementById('stars');
+            starsContainer.innerHTML = '';
+            const starCount = 100;
+            
+            for (let i = 0; i < starCount; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.width = (Math.random() * 3 + 1) + 'px';
+                star.style.height = star.style.width;
+                star.style.setProperty('--duration', (Math.random() * 3 + 1) + 's');
+                starsContainer.appendChild(star);
+            }
+        }
+
+        // Показать сообщение
+        function showMessage(text, type = 'info') {
+            messageElement.textContent = text;
+            messageElement.className = `message show ${type}`;
+            
+            setTimeout(() => {
+                messageElement.classList.remove('show');
+            }, 3000);
+        }
+
+        // Обновление баланса
+        function updateBalance(balance) {
+            currentBalance = parseFloat(balance);
+            balanceElement.textContent = currentBalance.toFixed(1);
+        }
+
+        // Отрисовка сетки
+        function renderGrid() {
+            gridElement.innerHTML = '';
+            
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    
+                    if (gameState.revealed && gameState.revealed[i] && gameState.revealed[i][j]) {
+                        cell.classList.add('revealed');
+                        if (gameState.grid[i][j].type === 'prize') {
+                            cell.classList.add('prize');
+                            cell.textContent = '⭐️';
+                        } else {
+                            cell.classList.add('trap');
+                            cell.textContent = '💣';
+                        }
+                    } else {
+                        cell.textContent = '❓';
+                    }
+                    
+                    cell.addEventListener('click', onCellClick);
+                    gridElement.appendChild(cell);
+                }
+            }
+            
+            if (gameState.gameOver) {
+                gameInfoElement.textContent = '🎮 Игра окончена';
+            } else {
+                const revealedCount = gameState.revealed?.flat().filter(Boolean).length || 0;
+                gameInfoElement.textContent = `Открыто клеток: ${revealedCount}/9`;
+            }
+        }
+
+        // Обработка клика по клетке
+        function onCellClick(e) {
+            if (gameState.gameOver) {
+                showMessage('Игра окончена! Начни новую', 'error');
+                return;
+            }
+            
+            const row = parseInt(e.currentTarget.dataset.row);
+            const col = parseInt(e.currentTarget.dataset.col);
+            
+            if (gameState.revealed[row][col]) {
+                showMessage('Эта клетка уже открыта!', 'error');
+                return;
+            }
+            
+            // Отправляем ход в бота
+            tg.sendData(JSON.stringify({
+                action: 'move',
+                row: row,
+                col: col
+            }));
+            
+            // Показываем загрузку
+            e.currentTarget.style.opacity = '0.5';
+        }
+
+        // Инициализация игры
+        function initGame() {
+            createStars();
+            
+            // Запрашиваем инициализацию у бота
+            tg.sendData(JSON.stringify({ action: 'init' }));
+            
+            // Обработчик нажатия на главную кнопку
+            tg.MainButton.onClick(() => {
+                tg.close();
+            });
+        }
+
+        // Обработка данных от бота
+        tg.onEvent('webAppData', (data) => {
+            try {
+                const response = JSON.parse(data.data);
+                console.log('Получены данные:', response);
+                
+                switch (response.action) {
+                    case 'init':
+                    case 'new_game':
+                        gameState = {
+                            grid: response.game.grid,
+                            revealed: response.game.revealed,
+                            gameOver: response.game.gameOver
+                        };
+                        updateBalance(response.balance);
+                        renderGrid();
+                        showMessage('Новая игра началась!', 'success');
+                        break;
+                        
+                    case 'move_result':
+                        const result = response.result;
+                        
+                        // Обновляем состояние
+                        gameState.revealed[result.row][result.col] = true;
+                        gameState.gameOver = result.gameOver;
+                        updateBalance(result.balance);
+                        
+                        // Обновляем клетку
+                        const cells = document.querySelectorAll('.cell');
+                        const cellIndex = result.row * 3 + result.col;
+                        const cell = cells[cellIndex];
+                        
+                        cell.classList.add('revealed');
+                        cell.style.opacity = '1';
+                        
+                        if (result.type === 'prize') {
+                            cell.classList.add('prize');
+                            cell.textContent = '⭐️';
+                        } else {
+                            cell.classList.add('trap');
+                            cell.textContent = '💣';
+                        }
+                        
+                        // Показываем сообщение
+                        showMessage(result.message, result.type === 'prize' ? 'success' : 'error');
+                        
+                        // Если игра окончена, обновляем информацию
+                        if (result.gameOver) {
+                            gameInfoElement.textContent = result.all_revealed ? 
+                                '🎉 Ты открыл все клетки!' : '💥 Игра окончена';
+                        } else {
+                            const revealedCount = gameState.revealed.flat().filter(Boolean).length;
+                            gameInfoElement.textContent = `Открыто клеток: ${revealedCount}/9`;
+                        }
+                        break;
+                        
+                    case 'balance':
+                        updateBalance(response.balance);
+                        break;
+                        
+                    case 'error':
+                        showMessage(response.message, 'error');
+                        // Сбрасываем загрузку на клетках
+                        document.querySelectorAll('.cell').forEach(cell => {
+                            cell.style.opacity = '1';
+                        });
+                        break;
+                }
+            } catch (e) {
+                console.error('Ошибка обработки данных:', e);
+            }
+        });
+
+        // Обработчики кнопок
+        newGameBtn.addEventListener('click', () => {
+            tg.sendData(JSON.stringify({ action: 'new_game' }));
+            showMessage('Создаю новую игру...', 'info');
+        });
+
+        closeBtn.addEventListener('click', () => {
+            tg.close();
+        });
+
+        // Запускаем при загрузке
+        document.addEventListener('DOMContentLoaded', initGame);
+
+        // Обработка ошибок
+        window.onerror = function(msg, url, line) {
+            console.error('Ошибка:', msg, url, line);
+            showMessage('Произошла ошибка. Перезагрузите игру.', 'error');
+            return false;
+        };
+    </script>
+</body>
+  </html>
